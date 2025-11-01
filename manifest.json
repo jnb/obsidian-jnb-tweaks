@@ -1,0 +1,10 @@
+{
+  "id": "jnb-tweaks",
+  "name": "jnb's tweaks",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "jnb's tweaks",
+  "author": "John Billings",
+  "authorUrl": "https://monkeynut.org",
+  "isDesktopOnly": true
+}
