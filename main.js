@@ -94,6 +94,25 @@ module.exports = class JnbTweaks extends Plugin {
           return;
         }
 
+        // Ctrl+K: kill line (cut to end of line, or delete empty line)
+        if (key === 'k') {
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          const editor = this.app.workspace.activeEditor?.editor;
+          if (editor) {
+            const cursor = editor.getCursor();
+            const lineText = editor.getLine(cursor.line);
+            if (lineText === '') {
+              editor.exec('deleteLine');
+            } else {
+              const rest = lineText.slice(cursor.ch);
+              navigator.clipboard.writeText(rest);
+              editor.replaceRange('', cursor, { line: cursor.line, ch: lineText.length });
+            }
+          }
+          return;
+        }
+
         // Ctrl+W: cut selection (kill-region)
         if (key === 'w') {
           const editor = this.app.workspace.activeEditor?.editor;
