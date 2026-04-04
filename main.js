@@ -31,19 +31,21 @@ module.exports = class CtrlSpaceToEmacs extends Plugin {
         evt.preventDefault();
         evt.stopImmediatePropagation();
 
-        // Simulate Escape key
+        // Dispatch on activeElement so Escape bubbles through the right DOM tree
+        // (e.g. the search panel needs it to originate from its input)
         const escEvent = new KeyboardEvent('keydown', {
           key: 'Escape',
           code: 'Escape',
           bubbles: true,
           cancelable: true
         });
-        document.dispatchEvent(escEvent);
+        (document.activeElement || document).dispatchEvent(escEvent);
       }
     };
 
-    // Capture phase so it runs before Obsidian eats the key
-    document.addEventListener('keydown', handler, true);
-    this.register(() => document.removeEventListener('keydown', handler, true));
+    // Window capture phase: the emacs plugin's document-level capture handler
+    // swallows Ctrl-G via stopImmediatePropagation, so we must go higher
+    window.addEventListener('keydown', handler, true);
+    this.register(() => window.removeEventListener('keydown', handler, true));
   }
 };
