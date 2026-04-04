@@ -1,18 +1,14 @@
 const { Plugin } = require('obsidian');
 const { Prec, EditorSelection } = require('@codemirror/state');
 const { EditorView, keymap } = require('@codemirror/view');
-
-// --- Word boundary helpers ---
-function wordEndForward(doc, pos) {
-  while (pos < doc.length && !/\w/.test(doc[pos])) pos++;
-  while (pos < doc.length && /\w/.test(doc[pos])) pos++;
-  return pos;
-}
-function wordEndBackward(doc, pos) {
-  while (pos > 0 && !/\w/.test(doc[pos - 1])) pos--;
-  while (pos > 0 && /\w/.test(doc[pos - 1])) pos--;
-  return pos;
-}
+const {
+  selectLineDown, selectLineUp,
+  selectCharLeft, selectCharRight,
+  selectLineBoundaryForward, selectLineBoundaryBackward,
+  selectGroupForward, selectGroupBackward,
+  selectDocStart, selectDocEnd,
+  cursorGroupForward, cursorGroupBackward,
+} = require('@codemirror/commands');
 
 module.exports = class JnbTweaks extends Plugin {
   onload() {
@@ -20,11 +16,14 @@ module.exports = class JnbTweaks extends Plugin {
 
     // --- Mark/selection system ---
     let markPos = null;
-    let goalCol = null; // preserved across vertical moves
+
+    // Wrap a CM6 select* command: only run when mark is set, return false
+    // otherwise so the default (non-selecting) command handles it.
+    const whenMark = (cmd) => (v) => markPos !== null && cmd(v);
 
     // Dispatch a cursor move. If mark is set, extends selection from mark
-    // to newHead; otherwise just moves the cursor. Used by both the CM6
-    // keymap and the window capture handler.
+    // to newHead; otherwise just moves the cursor. Used by the window
+    // capture handler for keys that CM6 can't match (Alt+letter on macOS).
     const moveTo = (view, newHead) => {
       view.dispatch({
         selection: markPos !== null
@@ -35,52 +34,30 @@ module.exports = class JnbTweaks extends Plugin {
       return true;
     };
 
-    // Like moveTo, but returns false when no mark is set. Used in the CM6
-    // keymap so the default command handles movement when mark is inactive.
-    // Clears goalCol since this is a non-vertical move.
-    const markOnly = (view, newHead) => markPos !== null && (goalCol = null, moveTo(view, newHead));
-
-    const verticalMove = (view, dir) => {
-      if (markPos === null) return false;
-      const state = view.state;
-      const head = state.selection.main.head;
-      const line = state.doc.lineAt(head);
-      if (goalCol === null) goalCol = head - line.from;
-      const targetNum = line.number + dir;
-      if (targetNum < 1 || targetNum > state.doc.lines) return true;
-      const target = state.doc.line(targetNum);
-      return moveTo(view, target.from + Math.min(goalCol, target.length));
-    };
-
-    const wordMove = (view, dir) => {
-      const doc = view.state.sliceDoc();
-      const head = view.state.selection.main.head;
-      return markOnly(view, dir > 0 ? wordEndForward(doc, head) : wordEndBackward(doc, head));
-    };
-
-    const head = v => v.state.selection.main.head;
-    const lineAt = v => v.state.doc.lineAt(head(v));
-
-    // When mark is set, override movement commands. CM6's defaults just
-    // collapse a non-empty selection instead of moving the cursor.
+    // When mark is set, use CM6's built-in select* commands (which extend
+    // selection with proper goal column, wrapped line, etc. support)
+    // instead of the default cursor commands (which collapse selections).
     this.registerEditorExtension(
       Prec.highest(keymap.of([
-        { key: 'ArrowDown',      run: v => verticalMove(v, 1) },
-        { key: 'ArrowUp',        run: v => verticalMove(v, -1) },
-        { key: 'ArrowRight',     run: v => markOnly(v, Math.min(head(v) + 1, v.state.doc.length)) },
-        { key: 'ArrowLeft',      run: v => markOnly(v, Math.max(head(v) - 1, 0)) },
-        { key: 'Ctrl-f',         run: v => markOnly(v, Math.min(head(v) + 1, v.state.doc.length)) },
-        { key: 'Ctrl-b',         run: v => markOnly(v, Math.max(head(v) - 1, 0)) },
-        { key: 'Ctrl-n',         run: v => verticalMove(v, 1) },
-        { key: 'Ctrl-p',         run: v => verticalMove(v, -1) },
-        { key: 'Ctrl-a',         run: v => markOnly(v, lineAt(v).from) },
-        { key: 'Ctrl-e',         run: v => markOnly(v, lineAt(v).to) },
-        { key: 'Cmd-ArrowRight', run: v => markOnly(v, lineAt(v).to) },
-        { key: 'Cmd-ArrowLeft',  run: v => markOnly(v, lineAt(v).from) },
-        { key: 'Cmd-ArrowDown',  run: v => markOnly(v, v.state.doc.length) },
-        { key: 'Cmd-ArrowUp',    run: v => markOnly(v, 0) },
-        { key: 'Alt-ArrowRight', run: v => wordMove(v, 1) },
-        { key: 'Alt-ArrowLeft',  run: v => wordMove(v, -1) },
+        { key: 'ArrowDown',      run: whenMark(selectLineDown) },
+        { key: 'ArrowUp',        run: whenMark(selectLineUp) },
+        { key: 'ArrowRight',     run: whenMark(selectCharRight) },
+        { key: 'ArrowLeft',      run: whenMark(selectCharLeft) },
+        { key: 'Ctrl-f',         run: whenMark(selectCharRight) },
+        { key: 'Ctrl-b',         run: whenMark(selectCharLeft) },
+        { key: 'Ctrl-n',         run: whenMark(selectLineDown) },
+        { key: 'Ctrl-p',         run: whenMark(selectLineUp) },
+        { key: 'Ctrl-a',         run: whenMark(selectLineBoundaryBackward) },
+        { key: 'Ctrl-e',         run: whenMark(selectLineBoundaryForward) },
+        { key: 'Cmd-ArrowRight', run: whenMark(selectLineBoundaryForward) },
+        { key: 'Cmd-ArrowLeft',  run: whenMark(selectLineBoundaryBackward) },
+        { key: 'Cmd-ArrowDown',  run: whenMark(selectDocEnd) },
+        { key: 'Cmd-ArrowUp',    run: whenMark(selectDocStart) },
+        { key: 'Alt-ArrowRight', run: whenMark(selectGroupForward) },
+        { key: 'Alt-ArrowLeft',  run: whenMark(selectGroupBackward) },
+        // macOS Alt+F/B produce ƒ/∫ — CM6 matches on evt.key, not evt.code
+        { key: 'Alt-ƒ', run: v => (markPos !== null ? selectGroupForward : cursorGroupForward)(v) },
+        { key: 'Alt-∫', run: v => (markPos !== null ? selectGroupBackward : cursorGroupBackward)(v) },
       ]))
     );
 
@@ -107,7 +84,6 @@ module.exports = class JnbTweaks extends Plugin {
           evt.stopImmediatePropagation();
           const editor = this.app.workspace.activeEditor?.editor;
           if (editor) {
-            goalCol = null;
             if (markPos !== null) {
               markPos = null;
               editor.setCursor(editor.getCursor());
@@ -191,19 +167,6 @@ module.exports = class JnbTweaks extends Plugin {
           return;
         }
 
-        if (evt.code === 'KeyF' || evt.code === 'KeyB') {
-          evt.preventDefault();
-          evt.stopImmediatePropagation();
-          const cm = this.app.workspace.activeEditor?.editor?.cm;
-          if (!cm) return;
-          const doc = cm.state.sliceDoc();
-          const p = cm.state.selection.main.head;
-          const newPos = evt.code === 'KeyF'
-            ? wordEndForward(doc, p)
-            : wordEndBackward(doc, p);
-          moveTo(cm, newPos);
-          return;
-        }
       }
 
       // Alt+Shift bindings
