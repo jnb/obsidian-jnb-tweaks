@@ -16,6 +16,21 @@ module.exports = class CtrlSpaceToEmacs extends Plugin {
         return;
       }
 
+      // Alt+key emacs commands: intercept by keycode in window capture to
+      // prevent macOS special-char input and selection-dropping issues
+      if (evt.altKey && evt.code === 'KeyF') {
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        this.app.commands.executeCommandById('emacs-text-editor:forward-word');
+        return;
+      }
+      if (evt.altKey && evt.code === 'KeyB') {
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        this.app.commands.executeCommandById('emacs-text-editor:backward-word');
+        return;
+      }
+
       // Alt-W: copy selection (macOS turns Option+W into ∑ before the
       // emacs plugin's hotkey can fire, so we intercept by keycode)
       if (evt.altKey && evt.code === 'KeyW') {
