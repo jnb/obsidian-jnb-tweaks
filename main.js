@@ -35,6 +35,21 @@ module.exports = class CtrlSpaceToEmacs extends Plugin {
         return;
       }
 
+      // Alt-W: copy selection (macOS turns Option+W into ∑ before the
+      // emacs plugin's hotkey can fire, so we intercept by keycode)
+      if (evt.altKey && evt.code === 'KeyW') {
+        const sel = this.app.workspace.activeEditor?.editor?.getSelection();
+        const editor = this.app.workspace.activeEditor?.editor;
+        if (editor?.getSelection()) {
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          navigator.clipboard.writeText(editor.getSelection());
+          const cursor = editor.getCursor('to');
+          editor.setCursor(cursor);
+          return;
+        }
+      }
+
       if (!evt.ctrlKey) return;
       const key = evt.key.toLowerCase();
 
