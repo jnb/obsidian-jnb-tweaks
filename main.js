@@ -26,6 +26,15 @@ module.exports = class CtrlSpaceToEmacs extends Plugin {
     );
 
     const handler = (evt) => {
+      // The emacs plugin's document-level capture handlers steal modifier
+      // key events from the search input (e.g. Meta+Delete). Block them
+      // here so the input handles them natively.
+      if ((evt.metaKey || evt.altKey) &&
+          document.activeElement?.closest('.document-search-container')) {
+        evt.stopPropagation();
+        return;
+      }
+
       if (!evt.ctrlKey) return;
       const key = evt.key.toLowerCase();
 
