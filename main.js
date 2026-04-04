@@ -25,9 +25,24 @@ module.exports = class CtrlSpaceToEmacs extends Plugin {
       )
     );
 
-    // Map ctrl-g to escape
     const handler = (evt) => {
-      if (evt.ctrlKey && evt.key.toLowerCase() === 'g') {
+      if (!evt.ctrlKey) return;
+      const key = evt.key.toLowerCase();
+
+      // Ctrl-S / Ctrl-R: next/prev match when search is open
+      if (key === 's' || key === 'r') {
+        const searchContainer = document.querySelector('.document-search-container');
+        if (searchContainer) {
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          const buttons = searchContainer.querySelectorAll('.document-search-button');
+          buttons[key === 's' ? 1 : 0]?.click();
+          return;
+        }
+      }
+
+      // Ctrl-G: escape
+      if (key === 'g') {
         evt.preventDefault();
         evt.stopImmediatePropagation();
 
