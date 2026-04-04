@@ -2,7 +2,7 @@ const { Plugin } = require('obsidian');
 
 const EMACS_SET_MARK_CMD = 'emacs-text-editor:set-mark-command';
 
-module.exports = class CtrlSpaceToEmacs extends Plugin {
+module.exports = class JnbTweaks extends Plugin {
   onload() {
     console.log('loading plugin: jnb-tweaks');
 
