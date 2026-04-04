@@ -1,29 +1,10 @@
 const { Plugin } = require('obsidian');
-const { Prec } = require('@codemirror/state');
-const { keymap } = require('@codemirror/view');
 
 const EMACS_SET_MARK_CMD = 'emacs-text-editor:set-mark-command';
 
 module.exports = class CtrlSpaceToEmacs extends Plugin {
   onload() {
     console.log('loading plugin: jnb-tweaks');
-
-    // Make ctrl-space trigger emacs mark command
-    this.registerEditorExtension(
-      Prec.highest(
-        keymap.of([
-          {
-            key: 'Ctrl-Space',
-            run: () => {
-              this.app.commands.executeCommandById(EMACS_SET_MARK_CMD);
-              // handled: stop CM autocomplete, etc.
-              return true;  
-            },
-            preventDefault: true,
-          },
-        ])
-      )
-    );
 
     const handler = (evt) => {
       // The emacs plugin's document-level capture handlers steal modifier
@@ -38,7 +19,6 @@ module.exports = class CtrlSpaceToEmacs extends Plugin {
       // Alt-W: copy selection (macOS turns Option+W into ∑ before the
       // emacs plugin's hotkey can fire, so we intercept by keycode)
       if (evt.altKey && evt.code === 'KeyW') {
-        const sel = this.app.workspace.activeEditor?.editor?.getSelection();
         const editor = this.app.workspace.activeEditor?.editor;
         if (editor?.getSelection()) {
           evt.preventDefault();
@@ -52,6 +32,16 @@ module.exports = class CtrlSpaceToEmacs extends Plugin {
 
       if (!evt.ctrlKey) return;
       const key = evt.key.toLowerCase();
+
+      // Ctrl-Space: set mark. Handled here (not in a CM keymap) to prevent
+      // double-fire — Obsidian's hotkey system would also trigger the emacs
+      // plugin's toggle, immediately unsetting the mark we just set.
+      if (evt.code === 'Space') {
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        this.app.commands.executeCommandById(EMACS_SET_MARK_CMD);
+        return;
+      }
 
       // Ctrl-S / Ctrl-R: next/prev match when search is open
       if (key === 's' || key === 'r') {
