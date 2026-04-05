@@ -8,6 +8,7 @@ const {
   selectGroupForward, selectGroupBackward,
   selectDocStart, selectDocEnd,
   cursorGroupForward, cursorGroupBackward,
+  cursorPageUp,
 } = require('@codemirror/commands');
 
 module.exports = class JnbTweaks extends Plugin {
@@ -169,6 +170,15 @@ module.exports = class JnbTweaks extends Plugin {
           }
           return;
         }
+      }
+
+      // Alt+V: page up (Emacs M-v)
+      if (evt.altKey && !evt.shiftKey && !evt.ctrlKey && !evt.metaKey && evt.code === 'KeyV') {
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        const cm = this.app.workspace.activeEditor?.editor?.cm;
+        if (cm) cursorPageUp(cm);
+        return;
       }
 
       // Cmd+C or Alt+W: copy selection, clear mark, collapse to cursor
