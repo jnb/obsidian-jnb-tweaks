@@ -171,21 +171,18 @@ module.exports = class JnbTweaks extends Plugin {
         }
       }
 
-      // Alt+letter bindings (must use evt.code on macOS)
-      if (evt.altKey && !evt.shiftKey && !evt.ctrlKey && !evt.metaKey) {
-        // Alt+W: copy selection and clear mark
-        if (evt.code === 'KeyW') {
-          const editor = this.app.workspace.activeEditor?.editor;
-          if (editor?.getSelection()) {
-            evt.preventDefault();
-            evt.stopImmediatePropagation();
-            navigator.clipboard.writeText(editor.getSelection());
-            markPos = null;
-            editor.setCursor(editor.getCursor('to'));
-          }
-          return;
+      // Cmd+C or Alt+W: copy selection, clear mark, collapse to cursor
+      if ((evt.metaKey && evt.key === 'c') ||
+          (evt.altKey && evt.code === 'KeyW')) {
+        const editor = this.app.workspace.activeEditor?.editor;
+        if (editor?.getSelection()) {
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          navigator.clipboard.writeText(editor.getSelection());
+          markPos = null;
+          editor.setCursor(editor.getCursor('head'));
         }
-
+        return;
       }
 
       // Alt+Shift bindings
